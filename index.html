@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>For You ❤️</title>
+  <title>I Wanna Be Yours ❤️</title>
   <style>
     * {
       margin: 0;
@@ -11,29 +11,28 @@
       box-sizing: border-box;
     }
     body {
-      background: #060609;
-      color: #ff2a55;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0a0506;
+      color: #ff2e4c;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       overflow: hidden;
       height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    canvas {
-      display: block;
-    }
-    #overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(6, 6, 9, 0.94);
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      z-index: 10;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 5, 6, 0.95);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      z-index: 20;
       cursor: pointer;
-      transition: opacity 0.8s ease;
+      transition: opacity 0.7s ease;
     }
     #overlay.hidden {
       opacity: 0;
@@ -44,16 +43,77 @@
       font-size: 1.15rem;
       font-weight: 600;
       color: #fff;
-      background: linear-gradient(135deg, #ff1e56, #ff4b7d);
+      background: linear-gradient(135deg, #ff1e42, #ff4d6d);
       border: none;
       border-radius: 50px;
-      box-shadow: 0 0 28px rgba(255, 30, 86, 0.7);
+      box-shadow: 0 0 28px rgba(255, 30, 66, 0.7);
       animation: pulse 1.5s infinite;
       cursor: pointer;
     }
     @keyframes pulse {
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.06); }
+    }
+    #heart-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      width: 100%;
+      padding: 10px;
+    }
+    #heart-wrapper.beating {
+      animation: heartbeat 0.89s ease-in-out infinite;
+    }
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.045); }
+      50% { transform: scale(1); }
+    }
+    .row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      white-space: nowrap;
+      line-height: 1.25;
+      font-weight: 600;
+      color: #ff2e4c;
+      text-shadow: 0 0 8px rgba(255, 46, 76, 0.5);
+      font-size: clamp(7.5px, 2.15vw, 15px);
+    }
+    .phrase {
+      opacity: 0;
+      transform: translateY(10px) scale(0.85);
+      transition: opacity 0.45s ease, transform 0.45s ease, color 0.3s ease;
+      margin: 0 4px;
+    }
+    .phrase.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .phrase.glow {
+      color: #ff8fa3;
+      text-shadow: 0 0 14px #ff1e42;
+    }
+    .gap {
+      display: inline-block;
+      width: clamp(18px, 6.5vw, 60px);
+    }
+    #lyric-box {
+      position: fixed;
+      bottom: 28px;
+      text-align: center;
+      font-size: clamp(13px, 3.6vw, 18px);
+      font-weight: 500;
+      color: #ffb3c1;
+      text-shadow: 0 0 12px rgba(255, 46, 76, 0.8);
+      padding: 0 16px;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #lyric-box.visible {
+      opacity: 1;
     }
   </style>
 </head>
@@ -63,149 +123,144 @@
     <button class="btn">Tap to Open ❤️</button>
   </div>
 
-  <canvas id="heartCanvas"></canvas>
+  <!-- আপনার আপলোড করা MP3 ফাইল -->
+  <audio id="song" src="song.mp3" preload="auto" loop></audio>
+
+  <div id="heart-wrapper"></div>
+  <div id="lyric-box"></div>
 
   <script>
-    const canvas = document.getElementById("heartCanvas");
-    const ctx = canvas.getContext("2d");
     const overlay = document.getElementById("overlay");
+    const wrapper = document.getElementById("heart-wrapper");
+    const song = document.getElementById("song");
+    const lyricBox = document.getElementById("lyric-box");
 
     const phrases = [
-      "I love you", "Ti amo", "Ich liebe dich", "Je t'aime",
-      "Te amo", "사랑해", "愛してる", "我爱你", "Eu te amo",
-      "Я тебя люблю", "Seni seviyorum", "Aku cinta kamu",
-      "Kocham cię", "Ik hou van jou", "Jag älskar dig",
-      "Anh yêu em", "ฉันรักเธอ", "Σ' αγαπώ", "ভালোবাসি"
+      "Ich liebe dich", "Ti amo", "Σ' αγαπώ", "Te amo",
+      "愛してる", "Aku cinta kamu", "Anh yêu em", "Ik hou van jou", "사랑해",
+      "ฉันรักเธอ", "Je t'aime", "Seni seviyorum", "Я тебя кохаю",
+      "Jag älskar dig", "मैं तुमसे प्यार करता हूँ", "我爱你", "Eu te amo",
+      "Я тебя люблю", "I love you", "Kocham cię", "ভালোবাসি"
     ];
 
-    let width, height, items = [];
-    let started = false;
+    const heartRows = [
+      [2, true, 2],
+      [3, true, 3],
+      [4, true, 4],
+      [5, true, 5],
+      [6, true, 6],
+      [11, false, 0],
+      [11, false, 0],
+      [10, false, 0],
+      [9, false, 0],
+      [8, false, 0],
+      [7, false, 0],
+      [6, false, 0],
+      [5, false, 0],
+      [4, false, 0],
+      [3, false, 0],
+      [2, false, 0],
+      [2, false, 0],
+      [1, false, 0],
+      [1, false, 0]
+    ];
 
-    function resize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      if (started) buildGridHeart();
+    // I Wanna Be Yours গানের প্রধান লাইনগুলো (গানের সময়ের সাথে মিলিয়ে)
+    const lyricsTimeline = [
+      { time: 0, text: "♪ I Wanna Be Yours — Arctic Monkeys ♪" },
+      { time: 16, text: "I wanna be your vacuum cleaner..." },
+      { time: 21, text: "Breathing in your dust..." },
+      { time: 25, text: "I wanna be your Ford Cortina..." },
+      { time: 29, text: "I will never rust..." },
+      { time: 33, text: "If you like your coffee hot..." },
+      { time: 37, text: "Let me be your coffee pot..." },
+      { time: 41, text: "You call the shots, babe..." },
+      { time: 44, text: "I just wanna be yours ❤️" },
+      { time: 49, text: "Secrets I have held in my heart..." },
+      { time: 53, text: "Are harder to hide than I thought..." },
+      { time: 57, text: "Maybe I just wanna be yours..." },
+      { time: 62, text: "I wanna be yours, I wanna be yours ❤️" }
+    ];
+
+    let phraseIndex = 0;
+    function nextPhrase() {
+      const text = phrases[phraseIndex % phrases.length];
+      phraseIndex++;
+      return text;
     }
-    window.addEventListener("resize", resize);
-    resize();
 
-    // পরিষ্কার সারি-সারি হার্ট শেপ তৈরি (যাতে লেখা একটার ওপর আরেকটা না ওঠে)
-    function buildGridHeart() {
-      items = [];
-      const isMobile = width < 600;
-      const fontSize = isMobile ? Math.max(8, Math.floor(width / 46)) : 13;
-      const colStep = fontSize * 4.6;
-      const rowStep = fontSize * 1.65;
+    let allSpans = [];
+    function buildHeart() {
+      wrapper.innerHTML = "";
+      allSpans = [];
 
-      const cols = Math.floor((width * 0.92) / colStep);
-      const rows = Math.floor((height * 0.75) / rowStep);
+      heartRows.forEach(([leftCount, hasGap, rightCount]) => {
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "row";
 
-      const startX = (width - cols * colStep) / 2 + colStep / 2;
-      const startY = (height - rows * rowStep) / 2 + rowStep / 2;
+        for (let i = 0; i < leftCount; i++) {
+          const span = document.createElement("span");
+          span.className = "phrase";
+          span.textContent = nextPhrase();
+          rowDiv.appendChild(span);
+          allSpans.push(span);
+        }
 
-      let idx = 0;
-      for (let r = 0; r < rows; r++) {
-        const ny = 1.25 - (r / (rows - 1)) * 2.55;
-        for (let c = 0; c < cols; c++) {
-          const nx = -1.35 + (c / (cols - 1)) * 2.7;
-          // হার্টের গাণিতিক সমীকরণ
-          const eq = Math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * Math.pow(ny, 3);
-          if (eq <= 0) {
-            const tx = startX + c * colStep;
-            const ty = startY + r * rowStep;
-            items.push({
-              x: width / 2 + (Math.random() - 0.5) * 300,
-              y: height / 2 + (Math.random() - 0.5) * 300,
-              tx,
-              ty,
-              text: phrases[idx % phrases.length],
-              fontSize,
-              alpha: 0,
-              delay: (r * 3) + Math.abs(c - cols / 2) * 1.5
-            });
-            idx++;
+        if (hasGap) {
+          const gapSpan = document.createElement("span");
+          gapSpan.className = "gap";
+          rowDiv.appendChild(gapSpan);
+
+          for (let i = 0; i < rightCount; i++) {
+            const span = document.createElement("span");
+            span.className = "phrase";
+            span.textContent = nextPhrase();
+            rowDiv.appendChild(span);
+            allSpans.push(span);
           }
         }
+
+        wrapper.appendChild(rowDiv);
+      });
+    }
+
+    function revealWithBeat() {
+      // গানের তালে তালে হার্টের প্রতিটি লেখা একে একে ফুটে উঠবে
+      const stepTime = 160;
+      allSpans.forEach((span, idx) => {
+        setTimeout(() => {
+          span.classList.add("show", "glow");
+          setTimeout(() => span.classList.remove("glow"), 500);
+        }, idx * stepTime);
+      });
+
+      // পুরো হার্ট তৈরি হয়ে গেলে মিউজিকের বিটে হার্টবিট শুরু হবে
+      setTimeout(() => {
+        wrapper.classList.add("beating");
+      }, allSpans.length * stepTime);
+    }
+
+    // গানের সময়ের সাথে নিচে লিরিক্স দেখানো
+    song.addEventListener("timeupdate", () => {
+      const current = song.currentTime;
+      let activeLine = lyricsTimeline[0].text;
+      for (let i = 0; i < lyricsTimeline.length; i++) {
+        if (current >= lyricsTimeline[i].time) {
+          activeLine = lyricsTimeline[i].text;
+        }
       }
-    }
-
-    // বিল্ট-ইন রোমান্টিক পিয়ানো মেলোডি (কোনো এক্সটার্নাল ফাইল ছাড়াই বাজবে)
-    function startRomanticMusic() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const audioCtx = new AudioCtx();
-
-      // সফট রোমান্টিক নোট সিকোয়েন্স (Am - F - C - G আর্পেজিও)
-      const notes = [
-        220.00, 261.63, 329.63, 440.00, 329.63, 261.63, // Am
-        174.61, 220.00, 261.63, 349.23, 261.63, 220.00, // F
-        261.63, 329.63, 392.00, 523.25, 392.00, 329.63, // C
-        196.00, 246.94, 293.66, 392.00, 293.66, 246.94  // G
-      ];
-
-      let step = 0;
-      setInterval(() => {
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(notes[step % notes.length], now);
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        osc.start(now);
-        osc.stop(now + 1.45);
-        step++;
-      }, 480);
-    }
-
-    let frame = 0;
-    function animate() {
-      ctx.fillStyle = "#060609";
-      ctx.fillRect(0, 0, width, height);
-
-      if (started) {
-        frame++;
-        const beat = 1 + Math.sin(frame * 0.05) * 0.025;
-
-        items.forEach(item => {
-          if (frame > item.delay) {
-            item.x += (item.tx - item.x) * 0.07;
-            item.y += (item.ty - item.y) * 0.07;
-            if (item.alpha < 1) item.alpha += 0.025;
-
-            const drawX = width / 2 + (item.x - width / 2) * beat;
-            const drawY = height / 2 + (item.y - height / 2) * beat;
-
-            ctx.save();
-            ctx.globalAlpha = item.alpha;
-            ctx.font = `600 ${item.fontSize}px 'Segoe UI', system-ui, sans-serif`;
-            ctx.fillStyle = "#ff244e";
-            ctx.shadowColor = "#ff1744";
-            ctx.shadowBlur = 6;
-            ctx.textAlign = "center";
-            ctx.fillText(item.text, drawX, drawY);
-            ctx.restore();
-          }
-        });
+      if (lyricBox.textContent !== activeLine) {
+        lyricBox.textContent = activeLine;
+        lyricBox.classList.add("visible");
       }
-      requestAnimationFrame(animate);
-    }
+    });
 
     overlay.addEventListener("click", () => {
       overlay.classList.add("hidden");
-      started = true;
-      buildGridHeart();
-      startRomanticMusic();
+      buildHeart();
+      song.play().catch(() => {});
+      revealWithBeat();
     });
-
-    animate();
   </script>
 </body>
 </html>
