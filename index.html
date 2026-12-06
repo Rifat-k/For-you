@@ -11,9 +11,9 @@
       box-sizing: border-box;
     }
     body {
-      background: #07070a;
+      background: #060609;
       color: #ff2a55;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       overflow: hidden;
       height: 100vh;
       display: flex;
@@ -26,7 +26,7 @@
     #overlay {
       position: fixed;
       inset: 0;
-      background: rgba(7, 7, 10, 0.92);
+      background: rgba(6, 6, 9, 0.94);
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -40,15 +40,16 @@
       pointer-events: none;
     }
     .btn {
-      padding: 14px 32px;
-      font-size: 1.1rem;
+      padding: 15px 36px;
+      font-size: 1.15rem;
       font-weight: 600;
       color: #fff;
       background: linear-gradient(135deg, #ff1e56, #ff4b7d);
       border: none;
       border-radius: 50px;
-      box-shadow: 0 0 25px rgba(255, 30, 86, 0.6);
+      box-shadow: 0 0 28px rgba(255, 30, 86, 0.7);
       animation: pulse 1.5s infinite;
+      cursor: pointer;
     }
     @keyframes pulse {
       0%, 100% { transform: scale(1); }
@@ -58,15 +59,9 @@
 </head>
 <body>
 
-  <!-- শুরু করার বাটন (ব্রাউজারে অটো-মিউজিক চালু করার জন্য এটি জরুরি) -->
   <div id="overlay">
     <button class="btn">Tap to Open ❤️</button>
   </div>
-
-  <!-- ব্যাকগ্রাউন্ড মিউজিক (চাইলে src-এ নিজের MP3 লিংক দিতে পারেন) -->
-  <audio id="bgMusic" loop>
-    <source src="https://pixabay.com" type="audio/mpeg">
-  </audio>
 
   <canvas id="heartCanvas"></canvas>
 
@@ -74,85 +69,128 @@
     const canvas = document.getElementById("heartCanvas");
     const ctx = canvas.getContext("2d");
     const overlay = document.getElementById("overlay");
-    const music = document.getElementById("bgMusic");
 
     const phrases = [
-      "I love you", "আমি তোমাকে ভালোবাসি", "Ti amo", "Ich liebe dich",
-      "Je t'aime", "Te amo", "사랑해", "愛してる", "我爱你",
-      "Eu te amo", "Я тебя люблю", "मैं तुमसे प्यार करता हूँ",
-      "Seni seviyorum", "Aku cinta kamu", "Kocham cię", "Ik hou van jou",
-      "Jag älskar dig", "Anh yêu em", "ฉันรักเธอ", "Σ' αγαπώ"
+      "I love you", "Ti amo", "Ich liebe dich", "Je t'aime",
+      "Te amo", "사랑해", "愛してる", "我爱你", "Eu te amo",
+      "Я тебя люблю", "Seni seviyorum", "Aku cinta kamu",
+      "Kocham cię", "Ik hou van jou", "Jag älskar dig",
+      "Anh yêu em", "ฉันรักเธอ", "Σ' αγαπώ", "ভালোবাসি"
     ];
 
-    let width, height, particles = [];
+    let width, height, items = [];
     let started = false;
 
     function resize() {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
+      if (started) buildGridHeart();
     }
     window.addEventListener("resize", resize);
     resize();
 
-    // হার্ট শেপের গাণিতিক সূত্র
-    function getHeartPoint(t, scale) {
-      const x = 16 * Math.pow(Math.sin(t), 3);
-      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-      return {
-        x: width / 2 + x * scale,
-        y: height / 2 + y * scale
-      };
+    // পরিষ্কার সারি-সারি হার্ট শেপ তৈরি (যাতে লেখা একটার ওপর আরেকটা না ওঠে)
+    function buildGridHeart() {
+      items = [];
+      const isMobile = width < 600;
+      const fontSize = isMobile ? Math.max(8, Math.floor(width / 46)) : 13;
+      const colStep = fontSize * 4.6;
+      const rowStep = fontSize * 1.65;
+
+      const cols = Math.floor((width * 0.92) / colStep);
+      const rows = Math.floor((height * 0.75) / rowStep);
+
+      const startX = (width - cols * colStep) / 2 + colStep / 2;
+      const startY = (height - rows * rowStep) / 2 + rowStep / 2;
+
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        const ny = 1.25 - (r / (rows - 1)) * 2.55;
+        for (let c = 0; c < cols; c++) {
+          const nx = -1.35 + (c / (cols - 1)) * 2.7;
+          // হার্টের গাণিতিক সমীকরণ
+          const eq = Math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * Math.pow(ny, 3);
+          if (eq <= 0) {
+            const tx = startX + c * colStep;
+            const ty = startY + r * rowStep;
+            items.push({
+              x: width / 2 + (Math.random() - 0.5) * 300,
+              y: height / 2 + (Math.random() - 0.5) * 300,
+              tx,
+              ty,
+              text: phrases[idx % phrases.length],
+              fontSize,
+              alpha: 0,
+              delay: (r * 3) + Math.abs(c - cols / 2) * 1.5
+            });
+            idx++;
+          }
+        }
+      }
     }
 
-    function initParticles() {
-      particles = [];
-      const scale = Math.min(width, height) / 38;
-      const rings = [1, 0.78, 0.56, 0.34];
+    // বিল্ট-ইন রোমান্টিক পিয়ানো মেলোডি (কোনো এক্সটার্নাল ফাইল ছাড়াই বাজবে)
+    function startRomanticMusic() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioCtx();
 
-      rings.forEach((ringScale, rIdx) => {
-        const count = Math.floor(28 * ringScale);
-        for (let i = 0; i < count; i++) {
-          const t = (Math.PI * 2 * i) / count;
-          const target = getHeartPoint(t, scale * ringScale);
-          particles.push({
-            x: width / 2 + (Math.random() - 0.5) * 200,
-            y: height / 2 + (Math.random() - 0.5) * 200,
-            tx: target.x,
-            ty: target.y,
-            text: phrases[(i + rIdx * 5) % phrases.length],
-            alpha: 0,
-            delay: (rIdx * 15) + i * 2
-          });
-        }
-      });
+      // সফট রোমান্টিক নোট সিকোয়েন্স (Am - F - C - G আর্পেজিও)
+      const notes = [
+        220.00, 261.63, 329.63, 440.00, 329.63, 261.63, // Am
+        174.61, 220.00, 261.63, 349.23, 261.63, 220.00, // F
+        261.63, 329.63, 392.00, 523.25, 392.00, 329.63, // C
+        196.00, 246.94, 293.66, 392.00, 293.66, 246.94  // G
+      ];
+
+      let step = 0;
+      setInterval(() => {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(notes[step % notes.length], now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 1.45);
+        step++;
+      }, 480);
     }
 
     let frame = 0;
     function animate() {
-      ctx.fillStyle = "rgba(7, 7, 10, 0.25)";
+      ctx.fillStyle = "#060609";
       ctx.fillRect(0, 0, width, height);
 
       if (started) {
         frame++;
-        const beat = 1 + Math.sin(frame * 0.06) * 0.03;
+        const beat = 1 + Math.sin(frame * 0.05) * 0.025;
 
-        particles.forEach(p => {
-          if (frame > p.delay) {
-            p.x += (p.tx - p.x) * 0.06;
-            p.y += (p.ty - p.y) * 0.06;
-            if (p.alpha < 1) p.alpha += 0.02;
+        items.forEach(item => {
+          if (frame > item.delay) {
+            item.x += (item.tx - item.x) * 0.07;
+            item.y += (item.ty - item.y) * 0.07;
+            if (item.alpha < 1) item.alpha += 0.025;
 
-            const drawX = width / 2 + (p.x - width / 2) * beat;
-            const drawY = height / 2 + (p.y - height / 2) * beat;
+            const drawX = width / 2 + (item.x - width / 2) * beat;
+            const drawY = height / 2 + (item.y - height / 2) * beat;
 
             ctx.save();
-            ctx.globalAlpha = p.alpha;
-            ctx.font = `600 ${Math.max(9, Math.min(width, height) / 55)}px system-ui, sans-serif`;
-            ctx.fillStyle = "#ff2e5b";
-            ctx.shadowColor = "#ff1e56";
-            ctx.shadowBlur = 10;
+            ctx.globalAlpha = item.alpha;
+            ctx.font = `600 ${item.fontSize}px 'Segoe UI', system-ui, sans-serif`;
+            ctx.fillStyle = "#ff244e";
+            ctx.shadowColor = "#ff1744";
+            ctx.shadowBlur = 6;
             ctx.textAlign = "center";
-            ctx.fillText(p.text, drawX, drawY);
+            ctx.fillText(item.text, drawX, drawY);
             ctx.restore();
           }
         });
@@ -163,8 +201,8 @@
     overlay.addEventListener("click", () => {
       overlay.classList.add("hidden");
       started = true;
-      initParticles();
-      music.play().catch(() => {});
+      buildGridHeart();
+      startRomanticMusic();
     });
 
     animate();
